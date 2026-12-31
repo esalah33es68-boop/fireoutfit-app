@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fireman's Outfit Inspection</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --ok: #16a34a;
+      --bad: #dc2626;
+      --accent: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      min-height: 100vh;
+    }
+    .toolbar {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 12px 14px;
+      border-radius: 12px;
+    }
+    .toolbar .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, input.year-input {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    button {
+      cursor: pointer;
+      background: #334155;
+      color: #fff;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.primary { background: var(--accent); }
+    button.secondary-light {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    button:hover:not(:disabled) { opacity: 0.92; }
+    .year-add-group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .year-input {
+      width: 108px;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1.5px solid #94a3b8;
+    }
+    .year-input::placeholder { color: #64748b; }
+    .status-pill {
+      font-size: 12px;
+      color: #cbd5e1;
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .lock-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #334155;
+      color: #f8fafc;
+    }
+    .lock-pill.unlocked {
+      background: #14532d;
+      color: #86efac;
+    }
+    .host-banner {
+      display: none;
+      width: 100%;
+      max-width: 900px;
+      background: #7f1d1d;
+      color: #fef2f2;
+      border: 1px solid #f87171;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .host-banner.show { display: block; }
+
+    /* Inner Fireman's Outfit Sheet & Watermark */
+    .sheet {
+      width: 100%;
+      max-width: 900px;
+      background-color: #fcfcfd;
+      background-image:
+        radial-gradient(rgba(185, 28, 28, 0.045) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(255,255,255,0.93), rgba(248,250,252,0.97));
+      background-size: 22px 22px, 100% 100%;
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+      position: relative;
+      overflow: hidden;
+    }
+    .sheet::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.06;
+      background-repeat: no-repeat;
+      background-position: center 56%;
+      background-size: 280px auto;
+      background-image:
+        url("./fireoutfit-bg.png"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cpath d='M42 40 C42 22 86 22 86 40 L92 60 C92 66 86 70 80 70 H48 C42 70 36 66 36 60 Z' fill='%23b91c1c'/%3E%3Cpath d='M52 28 H76 L80 42 H48 Z' fill='%230f172a'/%3E%3Crect x='30' y='60' width='68' height='8' rx='4' fill='%230f172a'/%3E%3Cpath d='M38 78 L90 78 L98 110 H30 Z' fill='%23b91c1c'/%3E%3Crect x='46' y='88' width='36' height='8' rx='3' fill='%23facc15'/%3E%3C/svg%3E");
+    }
+    .sheet > * { position: relative; z-index: 1; }
+
+    h1 {
+      margin: 0 0 12px;
+      text-align: center;
+      font-size: 22px;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 8px;
+    }
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .meta label, .notes-box label {
+      display: flex;
+      flex-direction: column;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      gap: 4px;
+    }
+    .meta input, .notes-box textarea {
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      font-family: inherit;
+      background: rgba(255,255,255,0.92);
+    }
+    .due-hint {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      min-width: 0;
+      border-collapse: collapse;
+      table-layout: fixed;
+      background: rgba(255,255,255,0.9);
+    }
+    th, td {
+      border: 1.5px solid var(--ink);
+      text-align: center;
+      padding: 8px 6px;
+      font-size: 15px;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 800;
+    }
+    .year-head {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .del-year-btn {
+      background: #fee2e2;
+      color: var(--bad);
+      padding: 2px 6px;
+      font-size: 12px;
+      line-height: 1;
+      border-radius: 6px;
+    }
+    td.cell {
+      cursor: pointer;
+      user-select: none;
+      height: 46px;
+      font-weight: 800;
+      font-size: 18px;
+      transition: background 0.15s ease;
+    }
+    td.cell.ok { background: #dcfce7; color: var(--ok); }
+    td.cell.bad { background: #fee2e2; color: var(--bad); }
+    .cell-date {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .notes-box { margin-top: 14px; }
+    .notes-box textarea {
+      width: 100%;
+      min-height: 78px;
+      resize: vertical;
+      font-weight: 500;
+    }
+    .qr-panel {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px dashed var(--border);
+      padding-top: 14px;
+    }
+    .qr-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .qr-box img {
+      width: 112px;
+      height: 112px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    /* Front Cover Modal */
+    .cover-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(185, 28, 28, 0.28), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(234, 88, 12, 0.16), transparent 45%),
+        #0b1220;
+    }
+    .cover-screen.hidden { display: none; }
+    .cover-card {
+      width: 100%;
+      max-width: 440px;
+      background: #111827;
+      color: #f8fafc;
+      border: 1px solid rgba(248, 113, 113, 0.32);
+      border-radius: 18px;
+      padding: 26px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      text-align: center;
+    }
+    .cover-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(185, 28, 28, 0.22);
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.38);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .cover-icon {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 12px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: linear-gradient(145deg, #dc2626, #7f1d1d);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 12px 26px rgba(185, 28, 28, 0.4);
+      border: 2px solid rgba(255,255,255,0.18);
+    }
+    .cover-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cover-card h2 { margin: 0 0 6px; font-size: 21px; }
+    .cover-sub { margin: 0 0 16px; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+    .cover-id-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+    .cover-pin-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .cover-pin-row input {
+      flex: 1;
+      border: 1.5px solid #475569;
+      border-radius: 8px;
+      padding: 9px 12px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+    .cover-actions { display: flex; flex-direction: column; gap: 8px; }
+    .cover-enter { width: 100%; padding: 11px 14px; font-size: 14px; background: #dc2626; }
+    .cover-note { margin-top: 12px; font-size: 11px; color: #94a3b8; }
+
+    /* 58mm QR-only Print */
+    @media print {
+      @page { size: 58mm 58mm; margin: 2mm; }
+      body * { visibility: hidden !important; }
+      .qr-box, .qr-box * { visibility: visible !important; }
+      .cover-screen, .host-banner { display: none !important; }
+      body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+      .sheet::before { display: none !important; }
+      .qr-box {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 54mm !important;
+        height: 54mm !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2mm !important;
+        border: 1px solid #0f172a !important;
+        border-radius: 3mm !important;
+        padding: 2mm !important;
+        background: #fff !important;
+      }
+      .qr-box img {
+        width: 36mm !important;
+        height: 36mm !important;
+        border: 0 !important;
+      }
+      #qrLabelId {
+        display: block !important;
+        font-size: 10pt !important;
+        font-weight: 800 !important;
+        color: #0f172a !important;
+      }
+      #qrLinkText, .qr-box strong { display: none !important; }
+    }
+  </style>
+</head>
+<!-- Ownership Notice: Fireman's Outfit Inspection App | Authorized Host: esalah33es68-boop.github.io -->
+<body>
+  <div id="coverScreen" class="cover-screen" role="dialog" aria-modal="true" aria-label="Fireman's Outfit Inspection Cover">
+    <div class="cover-card">
+      <div class="cover-badge">SAFETY &amp; FIRE SYSTEM • FIRE OUTFIT</div>
+      <div class="cover-icon" aria-hidden="true">
+        <img id="coverIconImg" src="./icon-192.png" alt="Fireman's Outfit Icon" onerror="this.style.display='none'; document.getElementById('coverIconFallback').style.display='block';" />
+        <svg id="coverIconFallback" style="display:none;" width="42" height="42" viewBox="0 0 128 128">
+          <path d="M40 44 C40 24 88 24 88 44 L94 62 C94 68 88 72 82 72 H46 C40 72 34 68 34 62 Z" fill="#fff"/>
+          <path d="M52 30 H76 L80 44 H48 Z" fill="#b91c1c"/>
+          <rect x="28" y="62" width="72" height="8" rx="4" fill="#facc15"/>
+          <path d="M38 80 L90 80 L96 108 H32 Z" fill="#fff"/>
+          <rect x="44" y="90" width="40" height="8" rx="3" fill="#b91c1c"/>
+        </svg>
+      </div>
+      <h2>Fireman's Outfit Inspection</h2>
+      <p class="cover-sub">نظام متابعة فحص بدلات الإطفاء وأجهزة التنفس (SCBA) وطباعة ملصقات QR</p>
+      <div class="cover-id-box">Active Unit: <strong id="coverUnitId">FO-001</strong></div>
+      <div class="cover-pin-row">
+        <input id="coverPinInput" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (الافتراضي 2026)" />
+        <button id="unlockPinBtn" type="button" class="secondary-light">Unlock Edit</button>
+      </div>
+      <div class="cover-actions">
+        <button id="enterAppBtn" type="button" class="cover-enter">دخول للفحص (Read / Inspect)</button>
+        <button id="coverSetPinBtn" type="button">تعيين / تغيير PIN للبرنامج</button>
+      </div>
+      <div class="cover-note">© Islam Salah — Authorized domain: esalah33es68-boop.github.io</div>
+    </div>
+  </div>
+
+  <div id="hostBanner" class="host-banner">
+    تنبيه ملكية: هذا التطبيق مخصص للتشغيل على النطاق الرسمي <strong>esalah33es68-boop.github.io</strong>. بعض إجراءات الإدارة مقيدة خارج النطاق.
+  </div>
+
+  <div class="toolbar">
+    <div class="status-pill" id="pwaStatus">
+      <span>Tap a cell: Empty → ✓ → ✗</span>
+      <span id="lockPill" class="lock-pill">🔒 Read-Only</span>
+    </div>
+    <div class="btns">
+      <div class="year-add-group">
+        <input id="newYearInput" class="year-input" type="number" min="2000" max="2100" placeholder="Year (2030)" />
+        <button id="addYearBtn" type="button">+ Add Year</button>
+        <button id="resetYearsBtn" type="button" class="secondary-light">Reset Years</button>
+      </div>
+      <button id="installBtn" style="display:none;" class="primary">Install App</button>
+      <button id="copyUrlBtn">Copy Link</button>
+      <button id="clearBtn">Clear Marks</button>
+      <button id="printQrBtn" type="button">Print QR</button>
+      <button id="setPinBtn" type="button">Set PIN</button>
+      <button id="openCoverBtn" type="button">Cover / Lock</button>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <h1>FIREMAN'S OUTFIT INSPECTION</h1>
+    <div class="meta">
+      <label>Outfit No.
+        <input id="foId" type="text" placeholder="FO-001" />
+      </label>
+      <label>Location
+        <input id="foLoc" type="text" placeholder="Fire Locker / Upper Deck" />
+      </label>
+      <label>SCBA / Cylinders
+        <input id="foType" type="text" placeholder="SCBA + 3 Cylinders" />
+      </label>
+      <label>Last Annual Inspection
+        <input id="lastAnnual" type="date" />
+        <span class="due-hint" id="nextAnnualHint">Next due: -</span>
+      </label>
+    </div>
+
+    <div class="cyl-box" style="border:1.5px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:14px;background:rgba(255,255,255,.94);min-width:0;overflow:hidden;">
+      <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;">SCBA Cylinder Pressure Gauges (bar)</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;min-width:0;">
+        <label style="display:flex;flex-direction:column;font-size:12px;font-weight:700;color:#475569;gap:4px;min-width:0;">Cylinder 1 (bar)<input id="cyl1Pressure" type="number" min="0" max="400" step="1" placeholder="e.g. 300" style="width:100%;min-width:0;border:1.5px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;font-weight:600;color:#0f172a;background:#fff;" /></label>
+        <label style="display:flex;flex-direction:column;font-size:12px;font-weight:700;color:#475569;gap:4px;min-width:0;">Cylinder 2 (bar)<input id="cyl2Pressure" type="number" min="0" max="400" step="1" placeholder="e.g. 300" style="width:100%;min-width:0;border:1.5px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;font-weight:600;color:#0f172a;background:#fff;" /></label>
+        <label style="display:flex;flex-direction:column;font-size:12px;font-weight:700;color:#475569;gap:4px;min-width:0;">Cylinder 3 (bar)<input id="cyl3Pressure" type="number" min="0" max="400" step="1" placeholder="e.g. 300" style="width:100%;min-width:0;border:1.5px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;font-weight:600;color:#0f172a;background:#fff;" /></label>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr id="gridHead"></tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+
+    <div class="notes-box">
+      <label>Notes / Remarks
+        <textarea id="foNotes" placeholder="Suit, helmet, boots, gloves, lifeline, axe, torch, SCBA pressure, spare cylinders, etc."></textarea>
+      </label>
+    </div>
+
+    <div class="qr-panel">
+      <div class="qr-box">
+        <img id="qrImg" alt="QR Code" />
+        <div class="hint">
+          <div id="qrLabelId" style="display:none;"></div>
+          <div><strong>QR Code for this Fireman's Outfit</strong></div>
+          <div id="qrLinkText" style="word-break:break-all;"></div>
+        </div>
+      </div>
+      <div class="hint no-print">
+        Saved locally in this browser per Outfit No.<br />
+        App-wide PIN protects edits across all outfits.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_PUBLIC_URL = "https://esalah33es68-boop.github.io/fireoutfit-app/";
+    const DEFAULT_YEARS = [2027, 2028, 2029];
+    const MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEPT","OCT","NOV","DEC"];
+    const ALLOWED_HOSTS = ["esalah33es68-boop.github.io", "localhost", "127.0.0.1"];
+    const DEFAULT_APP_PIN = "2026";
+    const APP_PIN_STORAGE_KEY = "fo_app_admin_pin_hash_v1";
+    const APP_SESSION_KEY = "fo_edit_unlocked";
+
+    const params = new URLSearchParams(location.search);
+    const initialId = (params.get("id") || "FO-001").trim() || "FO-001";
+
+    const foIdEl = document.getElementById("foId");
+    const foLocEl = document.getElementById("foLoc");
+    const foTypeEl = document.getElementById("foType");
+    const lastAnnualEl = document.getElementById("lastAnnual");
+    const nextAnnualHintEl = document.getElementById("nextAnnualHint");
+    
+    const cyl1El = document.getElementById("cyl1Pressure");
+    const cyl2El = document.getElementById("cyl2Pressure");
+    const cyl3El = document.getElementById("cyl3Pressure");
+
+    const foNotesEl = document.getElementById("foNotes");
+    const newYearInputEl = document.getElementById("newYearInput");
+    const gridHead = document.getElementById("gridHead");
+    const gridBody = document.getElementById("gridBody");
+    const qrImg = document.getElementById("qrImg");
+    const qrLinkText = document.getElementById("qrLinkText");
+    const coverScreen = document.getElementById("coverScreen");
+    const coverUnitId = document.getElementById("coverUnitId");
+    const coverPinInput = document.getElementById("coverPinInput");
+    const lockPill = document.getElementById("lockPill");
+    const hostBanner = document.getElementById("hostBanner");
+
+    foIdEl.value = initialId;
+
+    const isAuthorizedHost = !location.hostname || ALLOWED_HOSTS.includes(location.hostname);
+    let editUnlocked = sessionStorage.getItem(APP_SESSION_KEY) === "1" && isAuthorizedHost;
+    if (!isAuthorizedHost) hostBanner.classList.add("show");
+
+    function simpleHash(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16);
+    }
+
+    async function hashPin(pin) {
+      const clean = String(pin || "").trim();
+      if (window.crypto && window.crypto.subtle) {
+        const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode("fireoutfit-app-pin:" + clean));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return "fnv:" + simpleHash("fireoutfit-app-pin:" + clean);
+    }
+
+    function getStoredPinRecord() {
+      try {
+        return JSON.parse(localStorage.getItem(APP_PIN_STORAGE_KEY) || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    async function verifyAppPin(pin) {
+      const clean = String(pin || "").trim();
+      if (!clean) return false;
+      const rec = getStoredPinRecord();
+      const candidateHash = await hashPin(clean);
+      if (rec && rec.hash) return candidateHash === rec.hash;
+      const defaultHash = await hashPin(DEFAULT_APP_PIN);
+      return candidateHash === defaultHash || clean === DEFAULT_APP_PIN;
+    }
+
+    async function setAppPinInteractive() {
+      if (!isAuthorizedHost) {
+        alert("تعيين رمز PIN متاح فقط على النطاق الرسمي esalah33es68-boop.github.io");
+        return;
+      }
+      const rec = getStoredPinRecord();
+      if (!editUnlocked || rec) {
+        const currentPin = prompt("أدخل رمز PIN الحالي للبرنامج (الافتراضي 2026):");
+        if (currentPin === null) return;
+        const ok = await verifyAppPin(currentPin);
+        if (!ok) {
+          alert("رمز PIN الحالي غير صحيح.");
+          return;
+        }
+      }
+      const nextPin = prompt("أدخل رمز PIN الجديد للبرنامج (4 إلى 8 أرقام):");
+      if (nextPin === null) return;
+      const cleanNext = nextPin.trim();
+      if (!/^\d{4,8}$/.test(cleanNext)) {
+        alert("الرمز يجب أن يكون من 4 إلى 8 أرقام.");
+        return;
+      }
+      const confirmPin = prompt("أعد إدخال رمز PIN الجديد للتأكيد:");
+      if (confirmPin === null || confirmPin.trim() !== cleanNext) {
+        alert("الرمزان غير متطابقين.");
+        return;
+      }
+      const nextHash = await hashPin(cleanNext);
+      localStorage.setItem(APP_PIN_STORAGE_KEY, JSON.stringify({ hash: nextHash, updatedAt: new Date().toISOString() }));
+      editUnlocked = true;
+      sessionStorage.setItem(APP_SESSION_KEY, "1");
+      syncLockUi();
+      
+    (function(){
+      function syncCylindersFromState(){
+        const s = loadState();
+        const c = s.cylinders || {};
+        if(cyl1El && document.activeElement !== cyl1El) cyl1El.value = c.c1 ?? "";
+        if(cyl2El && document.activeElement !== cyl2El) cyl2El.value = c.c2 ?? "";
+        if(cyl3El && document.activeElement !== cyl3El) cyl3El.value = c.c3 ?? "";
+      }
+      function syncLockCylinders(){
+        const canEdit = typeof editUnlocked !== "undefined" && editUnlocked && (typeof isAuthorizedHost === "undefined" || isAuthorizedHost);
+        [cyl1El, cyl2El, cyl3El].forEach(el => { if(el) el.readOnly = !canEdit; });
+      }
+      [cyl1El, cyl2El, cyl3El].forEach((el, idx) => {
+        if(!el) return;
+        el.addEventListener("input", () => {
+          if(typeof editUnlocked !== "undefined" && !editUnlocked) return;
+          const s = loadState();
+          s.cylinders = s.cylinders || {};
+          s.cylinders["c" + (idx + 1)] = el.value;
+          saveState(s);
+        });
+      });
+      window.addEventListener("load", () => { syncCylindersFromState(); syncLockCylinders(); });
+      document.addEventListener("click", () => setTimeout(() => { syncCylindersFromState(); syncLockCylinders(); }, 60));
+    })();
+
+    renderGrid();
+      alert("تم تعيين رمز PIN الجديد للبرنامج بالكامل.");
+    }
+
+    function syncLockUi() {
+      coverUnitId.textContent = foIdEl.value.trim() || "FO-001";
+      const canEdit = editUnlocked && isAuthorizedHost;
+      if (canEdit) {
+        lockPill.textContent = "🔓 Edit Enabled";
+        lockPill.classList.add("unlocked");
+      } else {
+        lockPill.textContent = "🔒 Read-Only";
+        lockPill.classList.remove("unlocked");
+      }
+      ["addYearBtn", "resetYearsBtn", "clearBtn"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = !canEdit;
+      });
+      [foLocEl, foTypeEl, lastAnnualEl, foNotesEl, newYearInputEl].forEach((el) => {
+        el.readOnly = !canEdit;
+      });
+    }
+
+    function requireEditPin(onSuccess) {
+      if (editUnlocked && isAuthorizedHost) {
+        if (typeof onSuccess === "function") onSuccess();
+        return true;
+      }
+      if (!isAuthorizedHost) {
+        alert("التعديل متاح فقط على النطاق الرسمي esalah33es68-boop.github.io");
+        return false;
+      }
+      const pin = prompt("أدخل رمز PIN الخاص بالبرنامج لفتح التعديل / الحذف:");
+      if (pin === null) return false;
+      verifyAppPin(pin).then((ok) => {
+        if (ok) {
+          editUnlocked = true;
+          sessionStorage.setItem(APP_SESSION_KEY, "1");
+          syncLockUi();
+          renderGrid();
+          if (typeof onSuccess === "function") onSuccess();
+        } else {
+          alert("رمز PIN غير صحيح.");
+        }
+      });
+      return false;
+    }
+
+    function storageKey() {
+      return "fo_inspection_" + (foIdEl.value.trim() || "FO-001");
+    }
+
+    function loadState() {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey()) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveState(state) {
+      localStorage.setItem(storageKey(), JSON.stringify(state));
+    }
+
+    function shareUrl() {
+      const id = encodeURIComponent(foIdEl.value.trim() || "FO-001");
+      if (location.protocol === "file:") return BASE_PUBLIC_URL + "?id=" + id;
+      const u = new URL(location.href);
+      u.searchParams.set("id", foIdEl.value.trim() || "FO-001");
+      return u.toString();
+    }
+
+    function updateQr() {
+      const url = shareUrl();
+      const id = foIdEl.value.trim() || "FO-001";
+      const labelEl = document.getElementById("qrLabelId");
+      if (labelEl) labelEl.textContent = id;
+      qrLinkText.textContent = url;
+      qrImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=" + encodeURIComponent(url);
+    }
+
+    function updateNextAnnualHint(dateStr) {
+      if (!dateStr) {
+        nextAnnualHintEl.textContent = "Next due: -";
+        return;
+      }
+      const d = new Date(dateStr + "T00:00:00");
+      if (Number.isNaN(d.getTime())) {
+        nextAnnualHintEl.textContent = "Next due: -";
+        return;
+      }
+      d.setFullYear(d.getFullYear() + 1);
+      nextAnnualHintEl.textContent = "Next due: " + d.toISOString().slice(0, 10);
+    }
+
+    function getYears(state) {
+      const raw = Array.isArray(state.years) && state.years.length ? state.years : DEFAULT_YEARS;
+      return [...new Set(raw.map((y) => Number(y)).filter((y) => Number.isInteger(y) && y >= 2000 && y <= 2100))].sort((a, b) => a - b);
+    }
+
+    function toggleCell(key) {
+      const current = loadState();
+      current.marks = current.marks || {};
+      const prev = current.marks[key]?.status || "";
+      const next = prev === "" ? "ok" : prev === "ok" ? "bad" : "";
+      const dateStr = next ? new Date().toISOString().slice(0, 10) : "";
+      current.marks[key] = { status: next, date: dateStr };
+      saveState(current);
+      renderGrid();
+    }
+
+    function renderGrid() {
+      const state = loadState();
+      const years = getYears(state);
+      state.years = years;
+      state.marks = state.marks || {};
+
+      foLocEl.value = state.loc || "";
+      foTypeEl.value = state.type || "";
+      lastAnnualEl.value = state.lastAnnual || "";
+      foNotesEl.value = state.notes || "";
+      updateNextAnnualHint(state.lastAnnual || "");
+
+      gridHead.innerHTML = "<th>M/Y</th>";
+      years.forEach((y) => {
+        const th = document.createElement("th");
+        const wrap = document.createElement("div");
+        wrap.className = "year-head";
+
+        const label = document.createElement("span");
+        label.textContent = y;
+        wrap.appendChild(label);
+
+        if (years.length > 1) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "del-year-btn";
+          delBtn.title = "Remove year " + y;
+          delBtn.textContent = "×";
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const removeAction = () => {
+              if (!confirm(`Remove year column ${y}? (Saved marks remain in storage)`)) return;
+              const current = loadState();
+              const currentYears = getYears(current).filter((item) => item !== y);
+              current.years = currentYears.length ? currentYears : [...DEFAULT_YEARS];
+              saveState(current);
+              renderGrid();
+            };
+            if (requireEditPin(removeAction)) removeAction();
+          });
+          wrap.appendChild(delBtn);
+        }
+
+        th.appendChild(wrap);
+        gridHead.appendChild(th);
+      });
+
+      gridBody.innerHTML = "";
+      MONTHS.forEach((m) => {
+        const tr = document.createElement("tr");
+        const th = document.createElement("td");
+        th.textContent = m;
+        th.style.fontWeight = "800";
+        th.style.background = "#f8fafc";
+        tr.appendChild(th);
+
+        years.forEach((y) => {
+          const key = `${y}-${m}`;
+          const entry = state.marks[key] || { status: "", date: "" };
+          const td = document.createElement("td");
+          td.className = "cell " + (entry.status === "ok" ? "ok" : entry.status === "bad" ? "bad" : "");
+          td.innerHTML =
+            (entry.status === "ok" ? "✓" : entry.status === "bad" ? "✗" : "") +
+            (entry.date ? `<span class="cell-date">${entry.date}</span>` : "");
+
+          td.addEventListener("click", () => {
+            if (requireEditPin(() => toggleCell(key))) toggleCell(key);
+          });
+
+          tr.appendChild(td);
+        });
+        gridBody.appendChild(tr);
+      });
+      syncLockUi();
+      updateQr();
+    }
+
+    function addYear() {
+      const action = () => {
+        const yr = Number(newYearInputEl.value);
+        if (!Number.isInteger(yr) || yr < 2000 || yr > 2100) {
+          alert("Enter a valid 4-digit year (2000–2100).");
+          return;
+        }
+        const state = loadState();
+        const years = getYears(state);
+        if (!years.includes(yr)) {
+          years.push(yr);
+          years.sort((a, b) => a - b);
+        }
+        state.years = years;
+        saveState(state);
+        newYearInputEl.value = "";
+        renderGrid();
+      };
+      if (requireEditPin(action)) action();
+    }
+
+    function resetYears() {
+      const action = () => {
+        if (!confirm("Restore default years (2027, 2028, 2029)? Saved marks will stay.")) return;
+        const state = loadState();
+        state.years = [...DEFAULT_YEARS];
+        saveState(state);
+        renderGrid();
+      };
+      if (requireEditPin(action)) action();
+    }
+
+    document.getElementById("unlockPinBtn").addEventListener("click", async () => {
+      if (!isAuthorizedHost) {
+        alert("التعديل متاح فقط على النطاق الرسمي.");
+        return;
+      }
+      const ok = await verifyAppPin(coverPinInput.value);
+      if (ok) {
+        editUnlocked = true;
+        sessionStorage.setItem(APP_SESSION_KEY, "1");
+        coverPinInput.value = "";
+        coverScreen.classList.add("hidden");
+        syncLockUi();
+        renderGrid();
+      } else {
+        alert("رمز PIN غير صحيح. يمكنك الدخول في وضع القراءة والطباعة.");
+      }
+    });
+
+    document.getElementById("setPinBtn").addEventListener("click", setAppPinInteractive);
+    document.getElementById("coverSetPinBtn").addEventListener("click", setAppPinInteractive);
+
+    document.getElementById("enterAppBtn").addEventListener("click", () => {
+      coverScreen.classList.add("hidden");
+      syncLockUi();
+    });
+
+    document.getElementById("openCoverBtn").addEventListener("click", () => {
+      coverUnitId.textContent = foIdEl.value.trim() || "FO-001";
+      coverPinInput.value = "";
+      coverScreen.classList.remove("hidden");
+    });
+
+    document.getElementById("addYearBtn").addEventListener("click", addYear);
+    document.getElementById("resetYearsBtn").addEventListener("click", resetYears);
+    newYearInputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addYear();
+    });
+
+    [foLocEl, foTypeEl, lastAnnualEl, foNotesEl].forEach((el) => {
+      el.addEventListener("input", () => {
+        if (!editUnlocked || !isAuthorizedHost) return;
+        const state = loadState();
+        state.loc = foLocEl.value;
+        state.type = foTypeEl.value;
+        state.lastAnnual = lastAnnualEl.value;
+        state.notes = foNotesEl.value;
+        saveState(state);
+        updateNextAnnualHint(state.lastAnnual);
+      });
+    });
+
+    foIdEl.addEventListener("change", () => {
+      if (location.protocol !== "file:") {
+        const u = new URL(location.href);
+        u.searchParams.set("id", foIdEl.value.trim() || "FO-001");
+        history.replaceState(null, "", u.toString());
+      }
+      renderGrid();
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      const action = () => {
+        if (!confirm("Clear all marks for " + (foIdEl.value || "this outfit") + "?")) return;
+        const state = loadState();
+        state.marks = {};
+        saveState(state);
+        renderGrid();
+      };
+      if (requireEditPin(action)) action();
+    });
+
+    document.getElementById("printQrBtn").addEventListener("click", () => {
+      updateQr();
+      window.print();
+    });
+
+    document.getElementById("copyUrlBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(shareUrl());
+        alert("Link copied!");
+      } catch {
+        prompt("Copy link:", shareUrl());
+      }
+    });
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById("installBtn");
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = "inline-block";
+    });
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = "none";
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    renderGrid();
+  </script>
+</body>
+</html>
